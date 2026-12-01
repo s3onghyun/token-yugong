@@ -20,7 +20,13 @@ His carrier fills with your 5-hour limit, he naps when it runs out, and the moun
 
 **Install** (macOS 13+, Apple silicon or Intel): download `TokenYugong-<version>-macos-universal.zip` from
 [Releases](https://github.com/s3onghyun/token-yugong/releases/latest), unzip, move `TokenYugong.app` to Applications.
-Or with Homebrew: `brew install --cask s3onghyun/tap/token-yugong`.
+Or with Homebrew:
+
+```sh
+brew trust s3onghyun/tap        # once (Homebrew 6.0+)
+brew install --cask s3onghyun/tap/token-yugong
+```
+
 It is signed with a Developer ID and notarized by Apple, so it opens like any other app ([First launch](#first-launch)).
 Then [connect Claude Code](#connect-claude-code) (one snippet; Codex needs nothing).
 
@@ -118,14 +124,15 @@ npm run tauri --prefix desktop -- build
 ### Homebrew
 
 ```sh
+brew trust s3onghyun/tap        # once (Homebrew 6.0+)
 brew install --cask s3onghyun/tap/token-yugong
 ```
 
-`brew upgrade --cask token-yugong` updates it.
+`brew update && brew upgrade --cask s3onghyun/tap/token-yugong` updates it.
 
-Homebrew 7 and later load casks from other taps only once you trust them. Installing by the full
-name, as above, trusts this one cask by itself. To look at it first with
-`brew info --cask s3onghyun/tap/token-yugong`, run `brew trust --cask s3onghyun/tap/token-yugong` before it.
+Since Homebrew 6.0, non-official taps must be trusted. If you installed before that, run
+`brew trust s3onghyun/tap` once; otherwise `brew upgrade` silently skips this app and
+`brew upgrade --cask token-yugong` fails with "untrusted tap".
 
 ### Download the app
 

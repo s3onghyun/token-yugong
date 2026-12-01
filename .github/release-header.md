@@ -7,7 +7,14 @@
 2. Unzip and move `TokenYugong.app` to Applications.
 3. Open it. The app is signed with a Developer ID and notarized by Apple, so it opens without an **Open Anyway** step.
 
-Or with Homebrew: `brew install --cask s3onghyun/tap/token-yugong` (`brew upgrade --cask token-yugong` later).
+Or with Homebrew:
+
+```sh
+brew trust s3onghyun/tap        # once (Homebrew 6.0+)
+brew install --cask s3onghyun/tap/token-yugong
+```
+
+Upgrade later with `brew update && brew upgrade --cask s3onghyun/tap/token-yugong`. Installed before Homebrew 6.0? Run `brew trust s3onghyun/tap` once; otherwise `brew upgrade` silently skips this app.
 
 Then connect Claude Code: **Connect** in the app's first-run guide does it in one click, after showing you the change ([details](https://github.com/s3onghyun/token-yugong#connect-claude-code)). Codex needs no setup.
 
