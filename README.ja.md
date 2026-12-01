@@ -22,7 +22,13 @@
 
 **インストール**（macOS 13 以降、Apple silicon・Intel）：[Releases](https://github.com/s3onghyun/token-yugong/releases/latest) から
 `TokenYugong-<version>-macos-universal.zip` をダウンロードして展開し、`TokenYugong.app` をアプリケーションフォルダへ移動します。
-Homebrew でも入れられます：`brew install --cask s3onghyun/tap/token-yugong`。
+Homebrew でも入れられます：
+
+```sh
+brew trust s3onghyun/tap        # 初回のみ（Homebrew 6.0 以降）
+brew install --cask s3onghyun/tap/token-yugong
+```
+
 Developer ID で署名され Apple の公証を受けているので、ほかのアプリと同じように開けます（[初回起動](#初回起動)）。
 そのあと [Claude Code と接続](#claude-code-との接続) します（スニペット1つ。Codex は設定不要）。
 
@@ -72,14 +78,15 @@ macOS 13 以降が必要です。
 ### Homebrew
 
 ```sh
+brew trust s3onghyun/tap        # 初回のみ（Homebrew 6.0 以降）
 brew install --cask s3onghyun/tap/token-yugong
 ```
 
-`brew upgrade --cask token-yugong` で更新します。
+`brew update && brew upgrade --cask s3onghyun/tap/token-yugong` で更新します。
 
-Homebrew 7 以降は、ほかの tap の cask を信頼（trust）するまで読み込みません。上のようにフルネームで
-インストールすると、この cask だけが自動で信頼されます。インストール前に `brew info --cask s3onghyun/tap/token-yugong`
-で確かめたいときは、先に `brew trust --cask s3onghyun/tap/token-yugong` を実行してください。
+Homebrew 6.0 から、Homebrew 公式でない tap は信頼（trust）しないと使えません。それより前にインストールした場合は、
+一度だけ `brew trust s3onghyun/tap` を実行してください。実行しないと `brew upgrade` はこのアプリを何も言わずに飛ばし、
+`brew upgrade --cask token-yugong` は "untrusted tap" エラーになります。
 
 ### アプリをダウンロード
 

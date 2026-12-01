@@ -19,7 +19,13 @@
 <p align="center"><img src="docs/hero.gif" width="584" alt="愚公爷爷在挖土，背架快满时越挖越吃力，到了额度就打盹、智叟在一旁嘲笑，重置后重新开工，喜鹊送来新称号"><br>
 <sub>由应用自身的代码用演示数据绘制（<code>YugongSheet --hero</code>）。</sub></p>
 
-**安装**（macOS 13+，Apple 芯片或 Intel）：从 [Releases](https://github.com/s3onghyun/token-yugong/releases/latest) 下载 `TokenYugong-<version>-macos-universal.zip`，解压后把 `TokenYugong.app` 移到“应用程序”文件夹。也可以用 Homebrew：`brew install --cask s3onghyun/tap/token-yugong`。
+**安装**（macOS 13+，Apple 芯片或 Intel）：从 [Releases](https://github.com/s3onghyun/token-yugong/releases/latest) 下载 `TokenYugong-<version>-macos-universal.zip`，解压后把 `TokenYugong.app` 移到“应用程序”文件夹。也可以用 Homebrew：
+
+```sh
+brew trust s3onghyun/tap        # 只需一次（Homebrew 6.0+）
+brew install --cask s3onghyun/tap/token-yugong
+```
+
 应用使用 Developer ID 签名并经过 Apple 公证，可以像其他应用一样直接打开（见[首次启动](#首次启动)）。
 然后[连接 Claude Code](#连接-claude-code)（一段配置即可；Codex 无需设置）。
 
@@ -51,12 +57,13 @@
 ### Homebrew
 
 ```sh
+brew trust s3onghyun/tap        # 只需一次（Homebrew 6.0+）
 brew install --cask s3onghyun/tap/token-yugong
 ```
 
-用 `brew upgrade --cask token-yugong` 更新。
+用 `brew update && brew upgrade --cask s3onghyun/tap/token-yugong` 更新。
 
-Homebrew 7 起，其他 tap 里的 cask 要先信任（trust）才会加载。像上面那样用完整名称安装，会自动信任这一个 cask。想在安装前用 `brew info --cask s3onghyun/tap/token-yugong` 查看，请先运行 `brew trust --cask s3onghyun/tap/token-yugong`。
+从 Homebrew 6.0 起，非官方 tap 必须先信任（trust）才能使用。如果你在那之前安装过，请运行一次 `brew trust s3onghyun/tap`；否则 `brew upgrade` 会悄悄跳过这个应用，`brew upgrade --cask token-yugong` 会报 "untrusted tap" 错误。
 
 ### 下载应用
 
