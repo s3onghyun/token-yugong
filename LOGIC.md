@@ -1,5 +1,8 @@
 # How Grandpa reads your usage
 
+> **Multi-provider update:** The historical rules below describe earlier releases. The macOS app now reads quota-axi JSON on its refresh cadence with a five-minute cache age. It excludes unconfigured providers, stale or untrusted windows, share-of windows, invalid percentages and windows whose resets have passed. Of the remaining windows, the lowest percentage remaining drives the carrier and pet state. Missing quota stays unknown. `QuotaAxiTests` covers the parsing and selection rules. Token event logs still drive the mountain and animation, not quota.
+
+
 The usage rules are in `Sources/TokenPet/Logic.swift`, as pure functions of (readings, now); asking
 Claude Code and when is in `ClaudeUsage.swift`; the
 app rules at the end are in `BarFit.swift`, `Onboarding.swift` (`StatusLineSetup`) and the

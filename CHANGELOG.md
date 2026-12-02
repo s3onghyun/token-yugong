@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Show configured quota-axi providers in a compact popover and follow the lowest remaining quota in the menu bar.
+- Fold the Yugong scene by default and add a provider setup guide.
+
+
 ## 0.3.9 (2026-11-26)
 
 ### Fixed

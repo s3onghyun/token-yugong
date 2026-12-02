@@ -28,23 +28,7 @@ func json(_ s: String) -> Data { Data(s.utf8) }
         #expect(old == Meter(pct: 34, resetsAt: nil))
     }
 
-    @Test func codexWeeklyOnly() throws {
-        let line = #"{"timestamp":"2026-11-02T10:04:02.404Z","type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"output_tokens":90}},"rate_limits":{"primary":{"used_percent":38.0,"window_minutes":10080,"resets_at":1793774134},"secondary":null}}}"#
-        let r = try #require(Limits.codex(json(line)))
-        #expect(r.five == nil)
-        #expect(r.week == Meter(pct: 38, resetsAt: Date(timeIntervalSince1970: 1_793_774_134)))
-        #expect(CodexReader.output(json(line))?.tokens == 90)
-    }
 
-    @Test func codexBothAndUnknownWindows() throws {
-        let both = #"{"timestamp":"2026-11-02T10:04:02.404Z","payload":{"rate_limits":{"primary":{"used_percent":12,"window_minutes":300,"resets_at":1793620000},"secondary":{"used_percent":40,"window_minutes":10080,"resets_at":1793774134}}}}"#
-        let r = try #require(Limits.codex(json(both)))
-        #expect(r.five?.pct == 12 && r.week?.pct == 40)
-        let odd = #"{"timestamp":"2026-11-02T10:04:02.404Z","payload":{"rate_limits":{"primary":{"used_percent":12,"window_minutes":60,"resets_at":1793620000}}}}"#
-        #expect(Limits.codex(json(odd)) == nil)                                   // unknown window length: not guessed
-        #expect(Limits.codex(json(String(both.prefix(80)))) == nil)               // partial line
-        #expect(Limits.codex(json(#"{"payload":{"rate_limits":{"primary":{"used_percent":12,"window_minutes":300}}}}"#)) == nil)  // no timestamp
-    }
 }
 
 // MARK: - LOGIC.md rules
@@ -356,7 +340,7 @@ func json(_ s: String) -> Data { Data(s.utf8) }
         #expect(sc.events.count == 2 && sc.events.last?.output == 200)   // the completed line (message m3) counted once
     }
 
-    @Test func codexReaderTakesTheNewestLine() throws {
+    @Test func codexReaderCollectsTokenEvents() throws {
         let dir = tempDir(); defer { try? FileManager.default.removeItem(at: dir) }
         let t1 = Limits.iso.string(from: Date().addingTimeInterval(-120)), t2 = Limits.iso.string(from: Date().addingTimeInterval(-30))
         func l(_ t: String, _ pct: Int, _ out: Int) -> String {
@@ -364,7 +348,6 @@ func json(_ s: String) -> Data { Data(s.utf8) }
         }
         try [l(t1, 10, 100), "{broken", l(t2, 12, 50)].joined(separator: "\n").write(to: dir.appendingPathComponent("rollout-a.jsonl"), atomically: true, encoding: .utf8)
         let r = CodexReader(root: dir); r.scan()
-        #expect(r.reading?.week?.pct == 12)
         #expect(r.events.map(\.tokens).reduce(0, +) == 150)
     }
 }

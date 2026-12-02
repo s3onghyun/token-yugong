@@ -12,7 +12,10 @@ enum CLI {
     static func run(_ args: [String], home: URL, bridge: URL, prefs: UserDefaults = Prefs.store, now: Date = Date()) -> Result? {
         guard let cmd = args.first, ["status", "setup"].contains(cmd) else { return nil }
         let asJSON = args.contains("--json"), dir = bridge.deletingLastPathComponent()
-        if cmd == "status" { return status(home: home, dir: dir, prefs: prefs, json: asJSON, now: now) }
+        if cmd == "status" {
+            let message = "Run quota-axi --json for current provider limits."
+            return Result(out: asJSON ? encode(["message": message]) : message + "\n")
+        }
         let undo = args.contains("--undo"), dry = args.contains("--dry-run")
         do {
             let change = undo ? try ClaudeConnect.disconnect(home: home, dir: dir) : try ClaudeConnect.connect(home: home, dir: dir)
@@ -39,38 +42,6 @@ enum CLI {
         } catch {
             return failure("write_failed", "\(error.localizedDescription)", json: asJSON)
         }
-    }
-
-    /// The answer the app saved for the profile Grandpa watches; `status` itself never asks Claude Code.
-    private static func status(home: URL, dir: URL, prefs: UserDefaults, json: Bool, now: Date) -> Result {
-        let claudeHere = FileManager.default.fileExists(atPath: home.appendingPathComponent(".claude").path)
-        let conn = claudeHere ? ClaudeConnect.state(home: home, dir: dir).rawValue : "no_claude"
-        let accounts = ClaudeAccounts.load(prefs)
-        let r = accounts.selectedReading
-        func meter(_ m: Meter?) -> [String: Any]? {
-            m.map { ["used_percentage": $0.pct, "resets_at": n($0.resetsAt.map { Limits.whole($0.timeIntervalSince1970) })] }
-        }
-        if json {
-            let reading: [String: Any]? = r.map {
-                ["captured_at": Limits.whole($0.at.timeIntervalSince1970), "age_seconds": Limits.whole(now.timeIntervalSince($0.at)),
-                 "five_hour": n(meter($0.five)), "seven_day": n(meter($0.week))]
-            }
-            return Result(out: encode(["claude": ["connection": conn, "settings": ClaudeConnect.settingsURL(home: home).path,
-                                                  "profile": accounts.selected.dir ?? "default", "reading": n(reading)]]))
-        }
-        var s = "Claude Code status line: " + [
-            "connected": "connected", "chained": "connected (your own status line runs after the bridge)",
-            "manual": "connected by hand", "not_connected": "not connected - run: TokenPet setup",
-            "no_claude": "not set up on this Mac (no ~/.claude)",
-        ][conn, default: conn] + "\n"
-        if let r {
-            s += "last /usage answer: \(Fmt.clock(r.at)) (\(Limits.whole(now.timeIntervalSince(r.at)) / 60) min ago)\n"
-            if let f = r.five { s += "5h: \(Fmt.pct(f.pct))" + (f.resetsAt.map { " resets \(Fmt.clock($0))" } ?? "") + "\n" }
-            if let w = r.week { s += "week: \(Fmt.pct(w.pct))" + (w.resetsAt.map { " resets \(Fmt.clock($0))" } ?? "") + "\n" }
-        } else {
-            s += "no /usage answer yet (the app asks Claude Code when it starts, when its window opens, and every 30 minutes)\n"
-        }
-        return Result(out: s)
     }
 
     private static func failure(_ code: String, _ message: String, json: Bool) -> Result {

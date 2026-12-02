@@ -248,7 +248,7 @@ struct OnboardingView: View {
                          "Claude Code의 답을 기다리는 중",
                          "Claude Code の答えを待っています",
                          "正在等待 Claude Code 的回答")).font(.callout).foregroundColor(.secondary)
-                Button(L.t("Ask", "묻기", "尋ねる", "询问")) { model.askClaude(.popover) }.disabled(model.claudeAsking)
+                Button(L.t("Ask", "묻기", "尋ねる", "询问")) { model.refresh() }.disabled(model.scanning)
             }
         }
     }
