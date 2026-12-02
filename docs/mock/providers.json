@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 5,
+  "generatedAt": "2026-12-02T12:00:00Z",
+  "providers": [
+    {
+      "provider": "claude",
+      "plan": "Max",
+      "state": {
+        "status": "fresh",
+        "stale": false
+      },
+      "windows": [
+        {
+          "id": "s",
+          "label": "session",
+          "kind": "session",
+          "percentRemaining": 72,
+          "resetsAt": "2026-12-02T15:30:00Z",
+          "pace": {
+            "status": "on_pace"
+          }
+        },
+        {
+          "id": "w",
+          "label": "week",
+          "kind": "weekly",
+          "percentRemaining": 64,
+          "resetsAt": "2026-12-07T08:00:00Z",
+          "pace": {
+            "status": "behind"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "codex",
+      "plan": "Pro",
+      "state": {
+        "status": "fresh",
+        "stale": false
+      },
+      "windows": [
+        {
+          "id": "s",
+          "label": "session",
+          "kind": "session",
+          "percentRemaining": 12,
+          "resetsAt": "2026-12-02T14:15:00Z",
+          "pace": {
+            "status": "ahead"
+          }
+        },
+        {
+          "id": "w",
+          "label": "week",
+          "kind": "weekly",
+          "percentRemaining": 38,
+          "resetsAt": "2026-12-06T10:00:00Z",
+          "pace": {
+            "status": "ahead"
+          }
+        }
+      ]
+    },
+    {
+      "provider": "grok",
+      "state": {
+        "status": "auth_required",
+        "stale": false,
+        "remedyCommand": "Sign in to Grok to see usage"
+      },
+      "windows": []
+    },
+    {
+      "provider": "cursor",
+      "state": {
+        "status": "auth_required",
+        "stale": false
+      },
+      "notSetUp": true,
+      "windows": []
+    }
+  ]
+}

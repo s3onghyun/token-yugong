@@ -40,7 +40,9 @@ if args.contains("--scan-report") {
     let s = model.snap, sc = model.scanner
     func t(_ d: Date?) -> String { d.map { Fmt.clock($0) } ?? "-" }
     print(String(format: "scanned %.1f MB in %.2fs; %d usage events", Double(sc.bytesRead) / 1e6, sc.lastScanSeconds, sc.events.count))
-    print("claude: " + (s.known ? "official, captured \(t(s.captured))" : "don't know (no /usage answer saved yet)"))
+    if let (provider, window) = model.quota?.tightest(at: Date()), let left = window.percentRemaining {
+        print("tightest: \(provider.provider) · \(window.label) · \(QuotaReport.displayedPercent(left))% left")
+    } else { print("quota: unknown") }
     if let f = s.five { print("5h: \(Fmt.pct(f.pct)) resets \(t(f.resetsAt))") }
     if let w = s.week { print("week: \(Fmt.pct(w.pct)) resets \(t(w.resetsAt))") }
     if let d = s.daily { print(String(format: "no 5-hour window: today's share %.0f%%, day %@ - %@", d.fill * 100, t(d.dayStart), t(d.dayEnd))) }
@@ -70,23 +72,14 @@ if args.contains("--scan-report") {
     }
     let now = Date()
     let ko = L.pseudo ? "-pseudo" : L.lang == .en ? "" : "-\(L.lang.rawValue)"
-    if args.contains("--render-accounts") {
-        // Invented profiles, logins and numbers only: never render a requester's local account data. The two
-        // profiles share one weekly reset and still keep their own numbers.
-        let week = now.addingTimeInterval(4 * 86400)
-        model.setFixtureAccounts([
-            (dir: nil, login: "alpha@example.com",
-             reading: Reading(five: Meter(pct: 100, resetsAt: now.addingTimeInterval(2 * 3600)), week: Meter(pct: 36, resetsAt: week),
-                              at: now.addingTimeInterval(-5 * 60))),
-            (dir: "/Users/example/.claude-work", login: "beta@example.com",
-             reading: Reading(five: Meter(pct: 67, resetsAt: now.addingTimeInterval(3 * 3600)), week: Meter(pct: 58, resetsAt: week),
-                              at: now.addingTimeInterval(-18 * 60))),
-        ])
-        model.setDemo(.steady)
+    if arg("--provider-mock") != nil {
+        model.setDemo(.straining)
+        let direction = arg("--mock-direction") ?? "a"
         let renderer = ImageRenderer(content: PopoverView(model: model, fixedT: 0.9, now: now)
-            .background(Color(nsColor: .windowBackgroundColor)))
+            .environment(\.colorScheme, direction == "b" ? .dark : .light)
+            .background(direction == "b" ? Color(nsColor: .init(calibratedWhite: 0.12, alpha: 1)) : Color(nsColor: .windowBackgroundColor)))
         renderer.scale = 2
-        if let image = renderer.nsImage { png(image, "popover-accounts-fixture\(ko).png") }
+        if let image = renderer.nsImage { png(image, "popover-providers-\(direction).png") }
         return
     }
     model.demoMountainLeft = 0.62
@@ -261,13 +254,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 return Notify.post(id: "limit-reset", title: L.t("Grandpa picked up his shovel again", "할아버지가 다시 삽을 들었어요", "おじいさんがまたシャベルを手に取りました", "爷爷又拿起了铁锹"),
                                    body: L.t("The limit has reset. Back to digging!", "한도가 풀렸어요. 다시 파 볼까요!", "リミットがリセットされました。また掘りましょう！", "额度已重置，接着挖吧！"))
             }
-            let week = (s.week?.pct ?? 0) >= 100
             let when = s.wakeAt.map { Fmt.clock($0) } ?? "?"
             Notify.post(id: "limit-hit", title: L.t("Grandpa sat down to rest", "할아버지가 쉬러 앉았어요", "おじいさんが腰を下ろして休みます", "爷爷坐下来歇歇了"),
-                        body: week ? L.t("The weekly limit is used up. Back to digging at \(when).", "주간 한도를 다 썼어요. \(when)에 다시 퍼요.",
-                                         "週間リミットを使い切りました。\(when)にまた掘ります。", "本周额度用完了。\(when) 再接着挖。")
-                                   : L.t("The 5-hour limit is used up. Back to digging at \(when).", "5시간 한도를 다 썼어요. \(when)에 다시 퍼요.",
-                                         "5時間リミットを使い切りました。\(when)にまた掘ります。", "5 小时额度用完了。\(when) 再接着挖。"))
+                        body: L.t("The limit is used up. Back to digging at \(when).", "한도를 다 썼어요. \(when)에 다시 퍼요.",
+                                  "リミットを使い切りました。\(when)にまた掘ります。", "额度用完了。\(when) 再接着挖。"))
         }
         Notify.setUp(self)
 
@@ -300,7 +290,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         })
         sinks.append(model.$mountain.sink { m in DispatchQueue.main.async { AppDelegate.milestoneNotice(m) } })
         let demoRun = arg("--demo") != nil || args.contains("--stage")
-        if args.contains("--guide") || (!demoRun && !Prefs.store.bool(forKey: "onboarded")) {
+        if args.contains("--guide") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.showGuide() }   // the hint follows when it closes
         } else if !demoRun {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.showHint() }   // after checkBar; once per user
@@ -591,7 +581,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func tick() {
         wakeCount += 1
         let s = model.snap
-        let (showImage, title) = BarText.item(model.barText.text(s, cutscene: model.cutsceneDue || model.finaleDue, now: Date()), grandpa: model.barGrandpa)
+        let (showImage, title) = BarText.item(model.barText.text(s, cutscene: model.cutsceneDue || model.finaleDue, now: Date()), grandpa: true)
         let miniVisible = mini?.isVisible == true
         let animate = MenuAnimationPolicy.shouldAnimate(lowPowerMode: lowPowerMode, showsImage: showImage,
                                                          miniWindowVisible: miniVisible, staging: args.contains("--stage"),

@@ -10,68 +10,12 @@ enum Prefs {
     static let store = UserDefaults(suiteName: domain) ?? .standard
 }
 
-/// Every answer Claude Code gave to `/usage` and what the app showed, one line per ask, for telling later which
-/// profile it showed and why. Profile keys, reset times and percentages only (no login); on this Mac, in
-/// ~/Library/Application Support/<settings domain>/, at most two files of 512 KB.
-enum ReadingLog {
-    static let limit = 512 * 1024
-    static var url: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(Prefs.domain).appendingPathComponent("claude-readings.log")
-    }
-
-    static func append(_ line: String, to url: URL = url) {
-        let fm = FileManager.default
-        try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if let size = (try? fm.attributesOfItem(atPath: url.path))?[.size] as? Int, size > limit {
-            let old = url.appendingPathExtension("1")
-            try? fm.removeItem(at: old)
-            try? fm.moveItem(at: url, to: old)
-        }
-        guard let data = (line + "\n").data(using: .utf8) else { return }
-        if let h = try? FileHandle(forWritingTo: url) {
-            defer { try? h.close() }
-            _ = try? h.seekToEnd()
-            try? h.write(contentsOf: data)
-        } else {
-            try? data.write(to: url)
-        }
-    }
-
-    /// `5h=14%@11:40 week=33%@11-04 22:00` (local time; `-` = no window, `@?` = reset not known).
-    static func describe(_ r: Reading?) -> String {
-        func m(_ x: Meter?, _ f: String) -> String {
-            guard let x else { return "-" }
-            return "\(Int(x.pct.rounded()))%@" + (x.resetsAt.map { stamp($0, f) } ?? "?")
-        }
-        guard let r else { return "none" }
-        return "5h=\(m(r.five, "HH:mm")) week=\(m(r.week, "MM-dd HH:mm"))"
-    }
-
-    static func line(key: AccountKey, answer: ClaudeUsage.Answer, shown: Reading?, selected: AccountKey) -> String {
-        let said: String
-        switch answer {
-        case .limits(let r): said = describe(r)
-        case .noLimits: said = "no-limits"
-        case .unreadable: said = "unreadable"
-        }
-        return "\(stamp(Date(), "yyyy-MM-dd'T'HH:mm:ssZ")) asked key=\(key.value) -> \(said) selected=\(selected.value) shown: \(describe(shown))"
-    }
-
-    private static func stamp(_ d: Date, _ format: String) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = format
-        return f.string(from: d)
-    }
-}
-
 // MARK: - Codex CLI (local session logs; no network, no credentials)
 
 /// Codex writes `rate_limits` into ~/.codex/sessions/**/rollout-*.jsonl on every `token_count`
 /// event, with the response's token usage. Reads the newest 5 recent files, only when they change.
 final class CodexReader {
     let root: URL
-    private(set) var reading: Reading?
     private(set) var events: [LogScanner.Event] = []   // for the shovel speed and the mountain
     private var seenFiles: [String] = []
 
@@ -89,16 +33,14 @@ final class CodexReader {
         let key = newest.map { "\($0.0.path)@\($0.1.timeIntervalSince1970)" }
         guard key != seenFiles else { return }
         seenFiles = key
-        var reading: Reading?, events: [LogScanner.Event] = []
+        var events: [LogScanner.Event] = []
         for (u, _) in newest {
             guard let text = try? String(contentsOf: u, encoding: .utf8) else { continue }
             for line in text.split(separator: "\n") where line.contains("\"token_count\"") {
                 let data = Data(line.utf8)
-                if let r = Limits.codex(data), r.at > (reading?.at ?? .distantPast) { reading = r }
                 if let e = Self.output(data) { events.append(e) }
             }
         }
-        self.reading = reading
         self.events = events.filter { $0.time > cutoff }.sorted { $0.time < $1.time }
     }
 
@@ -173,22 +115,12 @@ struct MountainLedger {
     }
 }
 
-extension ClaudeAccounts {
-    /// Rows saved by 0.3.8 and older (`claude.readings`, `claude.account`) were keyed by a guess about the
-    /// account; they are dropped, not carried over, and each profile is asked afresh.
-    static func load(_ d: UserDefaults = Prefs.store) -> ClaudeAccounts {
-        d.removeObject(forKey: "claude.readings")
-        d.removeObject(forKey: "claude.account")
-        return d.data(forKey: "claude.accounts").flatMap { try? JSONDecoder().decode(ClaudeAccounts.self, from: $0) } ?? ClaudeAccounts()
-    }
-
-    func save(_ d: UserDefaults = Prefs.store) { d.set(try? JSONEncoder().encode(self), forKey: "claude.accounts") }
-}
-
 // MARK: - Model
 
 final class UsageModel: ObservableObject {
     @Published private(set) var snap = Snapshot()
+    @Published private(set) var quota: QuotaReport?
+    @Published private(set) var quotaError: String?
     @Published private(set) var pace = Pace()
     @Published private(set) var scanning = false
     @Published private(set) var mountain = MountainLedger.load()
@@ -219,18 +151,10 @@ final class UsageModel: ObservableObject {
     var demo: PetState?
     var demoCycle = false
     let bridgeURL: URL
-    let home = FileManager.default.homeDirectoryForCurrentUser
     let scanner: LogScanner
     let codexReader = CodexReader(root: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/sessions"))
     let geminiReader = GeminiReader(root: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".gemini/tmp"))
-    let budgets = BudgetClient()
     private let queue = DispatchQueue(label: "tokenpet.scan", qos: .utility)
-    private var claudeAccounts = ClaudeAccounts.load()
-    private(set) var codexReading: Reading?
-    private let claudeQueue = DispatchQueue(label: "tokenpet.claude", qos: .utility)
-    private var asking: Set<String> = []
-    @Published private(set) var claudeAsking = false
-    private var backgroundAskTimer: Timer?
     private var timer: Timer?
     private var refreshWork: DispatchWorkItem?
     private var fileWatchers: [FileChangeWatcher] = []
@@ -242,11 +166,8 @@ final class UsageModel: ObservableObject {
     }
 
     func start() {
-        StatusLineSetup.refreshInstalled(in: bridgeURL.deletingLastPathComponent())
         watchUsageFiles()
         refresh()
-        askClaude(.start)
-        scheduleBackgroundAsk()
         timer = Timer.scheduledTimer(withTimeInterval: UsageRefreshPolicy.fallbackInterval, repeats: true) { [weak self] _ in self?.refresh() }
         timer?.tolerance = 5
     }
@@ -284,13 +205,15 @@ final class UsageModel: ObservableObject {
             scanner.scan()
             codexReader.scan()
             geminiReader.scan()
-            let codex = codexReader.reading
+            let result = Result { try QuotaAxi.read() }
             DispatchQueue.main.async { [self] in
-                codexReading = codex
+                switch result {
+                case .success(let report): quota = report; quotaError = nil
+                case .failure(let error): quota = nil; quotaError = error.localizedDescription
+                }
                 scanning = false
                 mountain.absorb(allEvents)
                 recompute()
-                budgets.refresh(Array(family.roles.values)) { [weak self] in self?.recompute() }
             }
         }
     }
@@ -300,16 +223,15 @@ final class UsageModel: ObservableObject {
         (scanner.events + codexReader.events + geminiReader.events).sorted { $0.time < $1.time }
     }
 
-    /// The latest reading for an AI; nil = nothing to read (Gemini, DeepSeek spend, no key or budget yet).
+    /// Token-scene family members use quota-axi as well.
     func reading(_ p: Provider) -> Reading? {
-        switch p {
-        case .claude:
-            return claudeAccounts.selectedReading
-        case .codex:
-            return codexReading
-        case .gemini, .deepseek: return nil
-        case .openai: return budgets.state[.openai].flatMap { st in st.spent.flatMap { Budget.reading(spent: $0, budget: openAIBudget, at: st.at) } }
+        guard let source = quota?.visible.first(where: { $0.provider == p.rawValue && $0.usable }) else { return nil }
+        func meter(_ kind: String) -> Meter? {
+            source.currentWindows(at: Date()).filter { $0.kind == kind }.min { ($0.percentRemaining ?? 101) < ($1.percentRemaining ?? 101) }
+                .flatMap { w in w.percentRemaining.map { Meter(pct: 100 - $0, resetsAt: w.reset) } }
         }
+        let five = meter("session"), week = meter("weekly")
+        return five == nil && week == nil ? nil : Reading(five: five, week: week, at: Date())
     }
 
     /// Blocking scan for CLI use (`--scan-report`).
@@ -317,7 +239,7 @@ final class UsageModel: ObservableObject {
         scanner.scan()
         codexReader.scan()
         geminiReader.scan()
-        codexReading = codexReader.reading
+        quota = try? QuotaAxi.read()
         mountain.absorb(allEvents)
         recompute()
     }
@@ -362,95 +284,7 @@ final class UsageModel: ObservableObject {
     /// Opens the big scene in a window of its own (SceneWindow).
     var openWindow: (() -> Void)?
 
-    /// Asks each Claude profile that `ClaudeAsk` allows now, one `claude -p /usage` at a time, off the main thread.
-    func askClaude(_ reason: ClaudeAsk.Reason, now: Date = Date()) {
-        if demo != nil || demoCycle { return }
-        let due = claudeAccounts.keys.filter {
-            !asking.contains($0.value) && claudeAccounts.ask($0).allows(reason, backgroundOn: backgroundAsk, now: now)
-        }
-        guard !due.isEmpty else { return }
-        due.forEach { asking.insert($0.value) }
-        claudeAsking = true
-        let home = self.home, cwd = Self.askFolder
-        for key in due {
-            claudeQueue.async { [weak self] in
-                let answer = ClaudeUsage.ask(dir: key.dir, home: home, cwd: cwd)
-                let login = ClaudeUsage.login(config: try? Data(contentsOf: ClaudeUsage.configURL(dir: key.dir, home: home)))
-                DispatchQueue.main.async { self?.took(answer, login: login, for: key) }
-            }
-        }
-    }
-
-    private func took(_ answer: ClaudeUsage.Answer, login: String?, for key: AccountKey) {
-        asking.remove(key.value)
-        claudeAsking = !asking.isEmpty
-        claudeAccounts.take(answer, login: login, for: key, now: Date())
-        claudeAccounts.save()
-        ReadingLog.append(ReadingLog.line(key: key, answer: answer, shown: claudeAccounts.selectedReading, selected: claudeAccounts.selected))
-        recompute()
-    }
-
-    /// The empty folder `claude -p /usage` runs in, next to the readings log.
-    static var askFolder: URL { ReadingLog.url.deletingLastPathComponent().appendingPathComponent("claude-usage") }
-
-    /// The slow background refresh: 30 minutes ± 5, so asks never line up on the clock.
-    private func scheduleBackgroundAsk() {
-        backgroundAskTimer?.invalidate()
-        backgroundAskTimer = Timer.scheduledTimer(withTimeInterval: ClaudeAsk.nextBackground(random: .random(in: 0...1)), repeats: false) { [weak self] _ in
-            self?.askClaude(.background)
-            self?.scheduleBackgroundAsk()
-        }
-        backgroundAskTimer?.tolerance = 30
-    }
-
-    /// The popover opened: ask (at most once per 5 minutes per profile) and let stopped profiles be refreshed again.
-    func popoverOpened() {
-        claudeAccounts.popoverOpened()
-        askClaude(.popover)
-    }
-
-    var accountRows: [AccountRow] { claudeAccounts.rows(codex: codexReading) }
-    var selectedClaudeAccount: AccountKey { claudeAccounts.selected }
-
-    func selectClaudeAccount(_ key: AccountKey) {
-        claudeAccounts.select(key)
-        claudeAccounts.save()
-        recompute()
-    }
-
-    func accountNickname(_ key: AccountKey) -> String { claudeAccounts.nickname(for: key) ?? "" }
-
-    func setAccountNickname(_ nickname: String, for key: AccountKey) {
-        claudeAccounts.setNickname(nickname, for: key)
-        claudeAccounts.save()
-        objectWillChange.send()
-    }
-
-    /// Adds a CLAUDE_CONFIG_DIR folder and asks it right away.
-    func addClaudeProfile(_ dir: String) {
-        guard claudeAccounts.add(dir: dir, home: home) != nil else { return }
-        claudeAccounts.save()
-        askClaude(.popover)
-        objectWillChange.send()
-    }
-
-    func removeClaudeProfile(_ key: AccountKey) {
-        claudeAccounts.remove(key)
-        claudeAccounts.save()
-        recompute()
-    }
-
-    /// Screenshot fixtures only: invented profiles and logins, never saved, so review images hold none of the
-    /// requester's account data.
-    func setFixtureAccounts(_ profiles: [(dir: String?, login: String, reading: Reading)]) {
-        var fixture = ClaudeAccounts()
-        for p in profiles {
-            if let d = p.dir { fixture.add(dir: d, home: home) }
-            fixture.take(.limits(p.reading), login: p.login, for: .claude(dir: p.dir), now: p.reading.at)
-        }
-        claudeAccounts = fixture
-        objectWillChange.send()
-    }
+    func popoverOpened() { refresh() }
 
     func setDemo(_ s: PetState?) { demo = s; recompute() }
 
@@ -486,7 +320,7 @@ final class UsageModel: ObservableObject {
         pace.update(rate: liveRate(now: now), now: now)
         var others: [Role: Reading?] = [:]
         for (role, p) in family.roles where role != .grandpa { others[role] = reading(p) }
-        snap = Logic.evaluate(main: family.roles[.grandpa].flatMap(reading), members: others, now: now)
+        snap = quota?.snapshot(now: now, members: others) ?? Logic.evaluate(main: nil, members: others, now: now)
         if demoLifetime == nil {
             let days = [scanner.events, codexReader.events, geminiReader.events].map { Titles.days($0.map(\.time)) }
             let new = titles.observe(TitleInputs(lifetime: lifetime, snap: snap, sourceDays: days, now: now))
@@ -565,27 +399,14 @@ final class UsageModel: ObservableObject {
     }
     /// Which AI each family member watches (Grandpa = the main one).
     @Published var family: Family = Family.load() {
-        didSet { family.save(); recompute(); budgets.refresh(Array(family.roles.values)) { [weak self] in self?.recompute() } }
+        didSet { family.save(); recompute() }
     }
-    /// OpenAI: the monthly budget in USD that its meter fills against (0 = not set).
-    @Published var openAIBudget: Double = Prefs.store.double(forKey: "budget.openai") {
-        didSet { Prefs.store.set(openAIBudget, forKey: "budget.openai"); recompute() }
-    }
-    /// Saves (or with nil removes) an API key in the Keychain and asks again.
-    func setKey(_ key: String?, for p: Provider) {
-        Keychain.setKey(key, for: p)
-        budgets.reset(p)
-        budgets.refresh(Array(family.roles.values)) { [weak self] in self?.recompute() }
-        recompute()
-    }
-    /// The menu-bar item: Grandpa on or off, and which number beside him (percent by default).
     @Published var barGrandpa: Bool = Prefs.store.object(forKey: "barGrandpa") as? Bool ?? true {
         didSet { Prefs.store.set(barGrandpa, forKey: "barGrandpa") }
     }
     @Published var barText: BarText = BarText(rawValue: Prefs.store.string(forKey: "barText") ?? "") ?? .percent {
         didSet { Prefs.store.set(barText.rawValue, forKey: "barText") }
     }
-    /// The floating mini window: only while the menu-bar item is hidden (default), always, or never.
     @Published var miniMode: MiniMode = MiniMode(rawValue: Prefs.store.string(forKey: "miniWindow") ?? "") ?? .auto {
         didSet { Prefs.store.set(miniMode.rawValue, forKey: "miniWindow") }
     }
@@ -596,11 +417,6 @@ final class UsageModel: ObservableObject {
     }
 
     /// A notification when Grandpa's limit is used up and when it resets. On by default.
-    /// Ask Claude Code every 30 minutes (± 5) in the background. Off: only at start and when the popover opens.
-    @Published var backgroundAsk: Bool = Prefs.store.object(forKey: "claude.backgroundAsk") as? Bool ?? true {
-        didSet { Prefs.store.set(backgroundAsk, forKey: "claude.backgroundAsk") }
-    }
-
     @Published var notifyLimits: Bool = Prefs.store.object(forKey: "limit.notify") as? Bool ?? true {
         didSet { Prefs.store.set(notifyLimits, forKey: "limit.notify") }
     }

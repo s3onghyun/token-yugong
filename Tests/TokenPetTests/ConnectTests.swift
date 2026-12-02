@@ -273,21 +273,7 @@ import Testing
         #expect(Fmt.left(far, now: file).hasSuffix("h") && Fmt.until(far, now: file) != Fmt.until(file, now: file))
         #expect(Fmt.ago(far, now: file) == Fmt.ago(file, now: file) && Fmt.left(Date(timeIntervalSince1970: -1e300), now: file) == "0m")
 
-        let h = try home()
-        defer { try? fm.removeItem(at: h) }
-        let limits = dir(h).appendingPathComponent("limits.json")
-        let prefs = try #require(UserDefaults(suiteName: "tokenpet-test-\(UUID().uuidString)"))
-        var accounts = ClaudeAccounts()
-        accounts.take(.limits(Reading(five: Meter(pct: 1, resetsAt: nil), week: nil, at: file)), login: "a@example.com", for: .claudeDefault, now: file)
-        accounts.save(prefs)
-        for args in [["status", "--json"], ["status"]] {
-            let st = try #require(CLI.run(args, home: h, bridge: limits, prefs: prefs))
-            #expect(st.code == 0)
-        }
-        let st = try #require(CLI.run(["status", "--json"], home: h, bridge: limits, prefs: prefs))
-        let o = try #require(try JSONSerialization.jsonObject(with: Data(st.out.utf8)) as? [String: Any])
-        let reading = try #require((o["claude"] as? [String: Any])?["reading"] as? [String: Any])
-        #expect((reading["five_hour"] as? [String: Any])?["resets_at"] is NSNull)
+
     }
 
     @Test func theCommandLine() throws {
@@ -298,27 +284,13 @@ import Testing
         func run(_ a: String...) throws -> CLI.Result { try #require(CLI.run(a, home: h, bridge: limits, prefs: prefs)) }
         #expect(CLI.run(["--scan-report"], home: h, bridge: limits) == nil)   // not ours: the app starts
 
-        #expect(try run("status", "--json").out.contains(#""connection":"not_connected""#))
+        #expect(try run("status", "--json").out.contains("quota-axi --json"))
         let dry = try run("setup", "--dry-run", "--json")
         #expect(dry.code == 0 && dry.out.contains(#""result":"dry_run""#) && dry.out.contains(#""backup":null"#))
         #expect(try text(h) == "{\"model\": \"opus\"}\n")                       // a dry run writes nothing
         #expect(try run("setup", "--json").out.contains(#""result":"connected""#))
         #expect(fm.fileExists(atPath: dir(h).appendingPathComponent("statusline-bridge.sh").path))
         #expect(try run("setup", "--json").out.contains(#""result":"already_connected""#))
-
-        #expect(try run("status", "--json").out.contains(#""reading":null"#))
-        var accounts = ClaudeAccounts()
-        let at = Date(timeIntervalSince1970: 1_793_600_000)
-        accounts.take(.limits(Reading(five: Meter(pct: 42, resetsAt: Date(timeIntervalSince1970: 1_793_620_000)), week: nil, at: at)),
-                      login: "a@example.com", for: .claudeDefault, now: at)
-        accounts.save(prefs)
-        let st = try run("status", "--json")
-        let o = try #require(try JSONSerialization.jsonObject(with: Data(st.out.utf8)) as? [String: Any])
-        let c = try #require(o["claude"] as? [String: Any]), r = try #require(c["reading"] as? [String: Any])
-        #expect(c["connection"] as? String == "connected" && c["profile"] as? String == "default")
-        #expect(r["captured_at"] as? Int == 1_793_600_000)
-        #expect((r["five_hour"] as? [String: Any])?["used_percentage"] as? Double == 42)
-        #expect(r["seven_day"] is NSNull)
 
         #expect(try run("setup", "--undo", "--json").out.contains(#""result":"disconnected""#))
         #expect(try text(h) == "{\"model\": \"opus\"}\n")
