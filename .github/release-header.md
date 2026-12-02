@@ -1,31 +1,25 @@
-<img src="https://github.com/s3onghyun/token-yugong/raw/v@VERSION@/docs/hero.gif" width="584" alt="Grandpa Yugong digging, napping at the limit, and starting again at the reset">
+<img src="https://github.com/s3onghyun/token-yugong/raw/v@VERSION@/docs/provider-popover.png" width="390" alt="Token Yugong showing sample provider quotas">
 
-**Grandpa Yugong moves a mountain one token at a time.** A pixel-art menu-bar pet for your Claude Code and Codex usage limits: his carrier fills with your 5-hour limit, he naps when it runs out, and the mountain wears down with every token.
+**Your AI limits, at a glance.** Claude, Codex, Grok and more — one small companion in your Mac menu bar.
 
 ## Install
-1. Download `TokenYugong-@VERSION@-macos-universal.zip` below (and its `.sha256` if you want to verify: `shasum -a 256 -c TokenYugong-@VERSION@-macos-universal.zip.sha256`). macOS 13 or later, Apple silicon or Intel.
-2. Unzip and move `TokenYugong.app` to Applications.
-3. Open it. The app is signed with a Developer ID and notarized by Apple, so it opens without an **Open Anyway** step.
-
-Or with Homebrew:
 
 ```sh
-brew trust s3onghyun/tap        # once (Homebrew 6.0+)
 brew install --cask s3onghyun/tap/token-yugong
 ```
 
-Upgrade later with `brew update && brew upgrade --cask s3onghyun/tap/token-yugong`. Installed before Homebrew 6.0? Run `brew trust s3onghyun/tap` once; otherwise `brew upgrade` silently skips this app.
+Or download `TokenYugong-@VERSION@-macos-universal.zip` below, unzip it and move TokenYugong.app to Applications. The app is signed and notarized; it supports macOS 13+ on Apple silicon and Intel. Verify the ZIP with its `.sha256` file if desired.
 
-Then connect Claude Code: **Connect** in the app's first-run guide does it in one click, after showing you the change ([details](https://github.com/s3onghyun/token-yugong#connect-claude-code)). Codex needs no setup.
+Provider readings require [quota-axi](https://github.com/kunchenguid/quota-axi) and Node.js 22.19 or later, installed separately: `npm install -g quota-axi`. Set up your providers with quota-axi; see the [setup guide](https://github.com/s3onghyun/token-yugong#set-up-provider-readings) for executable paths and Keychain access. The Homebrew cask installs Yugong only. Homebrew may ask you to run `brew trust s3onghyun/tap` first.
 
 ## Linux desktop beta
-The Linux Tauri desktop beta is available below as AppImage and `.deb` assets. Download the
-matching `.sha256` file with the asset you choose, then verify it with `sha256sum -c <file>.sha256`.
-Windows beta installers remain CI-only while the project seeks OSS code signing.
+
+The Linux Tauri desktop beta is available below as AppImage and `.deb` assets with checksums. Windows beta installers remain CI-only while the project seeks OSS code signing. The desktop beta does not yet use the macOS multi-provider interface.
 
 ## Privacy
-No account, no analytics, no telemetry. The app reads Claude Code, Codex and Gemini CLI files on your Mac. Its only network requests are a once-a-day check of this repository's latest release (can be turned off) and, only if you paste a key, the OpenAI costs or DeepSeek balance API. [Everything it reads](https://github.com/s3onghyun/token-yugong#privacy).
 
-Made by one person with AI coding assistants. Code MIT; the character art is all rights reserved (personal-use grant). Feedback and translations welcome in Issues.
+Yugong does not read provider credentials. It runs quota-axi, which handles provider authentication and may contact provider services or delegate session renewal to provider CLIs. Local token event logs drive the animation and mountain; the app also checks for updates unless disabled. [Setup and details](https://github.com/s3onghyun/token-yugong#set-up-provider-readings).
+
+Made by one person with AI coding assistants. Code MIT; character art has a separate personal-use license.
 
 ## What's new

@@ -10,7 +10,7 @@ brew install --cask s3onghyun/tap/token-yugong
 
 ![Token Yugong's provider popover, shown with invented example data](docs/provider-popover.png)
 
-The image shows the development version with example data. Released versions can look different until the next release.
+The image uses invented example data.
 
 ## Set up provider readings
 
@@ -23,7 +23,7 @@ quota-axi --json --max-age 5m
 
 Open Token Yugong after installing it. The app searches `/opt/homebrew/bin`, `/usr/local/bin`, and its inherited `PATH` for `quota-axi`. If Node or quota-axi is installed in a shell-only directory, make it available to apps launched by macOS as well. Sign in to each provider using its own supported setup; the popover shows a hint when quota-axi reports an authentication problem. Some providers require a one-time Keychain permission: run `quota-axi --allow-keychain-prompt` in Terminal and follow its prompt. See [quota-axi's setup and provider notes](https://github.com/kunchenguid/quota-axi#quick-start).
 
-Homebrew may ask you to trust the tap first: `brew trust s3onghyun/tap`. The cask currently installs Yugong only; it does not install quota-axi or Node.js. Alternatively, download the universal ZIP from Releases, unzip it, move the app to Applications, and open it. The multi-provider interface described here is in development; the current release may not include it yet.
+Homebrew may ask you to trust the tap first: `brew trust s3onghyun/tap`. The cask currently installs Yugong only; it does not install quota-axi or Node.js. Alternatively, download the universal ZIP from Releases, unzip it, move the app to Applications, and open it.
 
 ## Reading the popover
 
