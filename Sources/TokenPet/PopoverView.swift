@@ -58,6 +58,7 @@ struct PopoverView: View {
     @State var showSettings = args.contains("--settings") || args.contains("--render-accounts")   // demo: open with settings shown
     /// Off: the compact popover (scene, meters, pace, actions). On: title, sources, account, speed, capture. Remembered.
     @AppStorage("popover.more", store: Prefs.store) var showMore = args.contains("--more")
+    @State private var mockSceneExpanded = false
     @State private var brewCommandCopied = false
     @State private var clearBrewCopyFeedback: DispatchWorkItem?
     @State private var editingNickname: String?
@@ -107,23 +108,45 @@ struct PopoverView: View {
         if let path = arg("--provider-mock"),
            let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
            let fixture = try? JSONDecoder().decode(MockProviders.self, from: data) {
-            VStack(alignment: .leading, spacing: 10) {
-                scene(model.snap)
-                HStack {
-                    Text("Grandpa is straining").font(.system(.headline, design: .rounded))
+            let direction = arg("--mock-direction") ?? "a"
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 10) {
+                    Image(nsImage: TokenPetAssets.appIcon(size: 40)).interpolation(.none).frame(width: 40, height: 40)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Token Yugong").font(.system(size: 15, weight: .bold, design: .rounded))
+                        Text("Your limits at a glance").font(.system(size: 11)).foregroundColor(.secondary)
+                    }
                     Spacer()
-                    Text("12% left").font(.subheadline.monospacedDigit().weight(.semibold)).foregroundColor(.secondary)
+                    if direction == "b" {
+                        ZStack {
+                            Circle().stroke(Color.primary.opacity(0.10), lineWidth: 4)
+                            Circle().trim(from: 0, to: 0.12).stroke(Color.orange, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90))
+                            Text("12%").font(.system(size: 10, weight: .bold, design: .rounded)).monospacedDigit()
+                        }.frame(width: 38, height: 38)
+                    }
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text(direction == "b" ? "Lowest remaining" : "12% left").font(.system(size: direction == "b" ? 11 : 15, weight: .bold, design: .rounded)).monospacedDigit().foregroundColor(.orange)
+                        Text("Codex · session").font(.system(size: 10)).foregroundColor(.secondary)
+                    }
+                }.padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 14)
+                if direction == "b" { Divider().padding(.bottom, 12) }
+                ProviderMockRows(providers: fixture.providers, direction: direction)
+                    .padding(.horizontal, 4)
+                if mockSceneExpanded {
+                    scene(model.snap).frame(maxWidth: .infinity).padding(.top, 12)
                 }
-                ProviderMockRows(providers: fixture.providers)
                 HStack {
-                    Image(systemName: "gearshape").foregroundColor(.secondary)
-                    Text("Window").foregroundColor(.accentColor)
+                    Button { mockSceneExpanded.toggle() } label: {
+                        Label(mockSceneExpanded ? "Hide Yugong" : "Show Yugong", systemImage: mockSceneExpanded ? "chevron.up" : "chevron.down")
+                    }.buttonStyle(.plain)
                     Spacer()
-                    Text("Demo data").font(.caption).foregroundColor(.secondary)
-                    Text("Refresh").foregroundColor(.accentColor)
-                    Text("Quit").foregroundColor(.accentColor)
-                }.font(.callout).padding(.top, 4)
-            }.padding(14).frame(width: 320)
+                    Image(systemName: "arrow.clockwise")
+                    Text("Just updated")
+                    Image(systemName: "gearshape").padding(.leading, 10)
+                }.font(.system(size: 10, weight: .medium)).foregroundColor(.secondary)
+                    .padding(.horizontal, 16).padding(.vertical, 14)
+            }.frame(width: 390)
+
         } else {
             normalFull
         }

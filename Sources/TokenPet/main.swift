@@ -72,10 +72,12 @@ if args.contains("--scan-report") {
     let ko = L.pseudo ? "-pseudo" : L.lang == .en ? "" : "-\(L.lang.rawValue)"
     if arg("--provider-mock") != nil {
         model.setDemo(.straining)
+        let direction = arg("--mock-direction") ?? "a"
         let renderer = ImageRenderer(content: PopoverView(model: model, fixedT: 0.9, now: now)
-            .background(Color(nsColor: .windowBackgroundColor)))
+            .environment(\.colorScheme, direction == "b" ? .dark : .light)
+            .background(direction == "b" ? Color(nsColor: .init(calibratedWhite: 0.12, alpha: 1)) : Color(nsColor: .windowBackgroundColor)))
         renderer.scale = 2
-        if let image = renderer.nsImage { png(image, "popover-providers-fixture.png") }
+        if let image = renderer.nsImage { png(image, "popover-providers-\(direction).png") }
         return
     }
     if args.contains("--render-accounts") {
