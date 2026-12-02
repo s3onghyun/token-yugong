@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 5,
+  "providers": [
+    {"provider":"claude", "plan":"Max", "windows":[
+      {"label":"Session", "kind":"session", "percentRemaining":72, "resetsAt":"Today 16:30", "pace":"on-track"},
+      {"label":"Weekly", "kind":"weekly", "percentRemaining":64, "resetsAt":"Mon 09:00", "pace":"on-track"}
+    ]},
+    {"provider":"codex", "plan":"Pro", "windows":[
+      {"label":"Session", "kind":"session", "percentRemaining":12, "resetsAt":"Today 15:15", "pace":"ahead"},
+      {"label":"Weekly", "kind":"weekly", "percentRemaining":38, "resetsAt":"Sun 11:00", "pace":"ahead"}
+    ]},
+    {"provider":"grok", "plan":null, "windows":[], "authHint":"Sign in to Grok to see usage"}
+  ]
+}

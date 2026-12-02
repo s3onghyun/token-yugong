@@ -70,6 +70,14 @@ if args.contains("--scan-report") {
     }
     let now = Date()
     let ko = L.pseudo ? "-pseudo" : L.lang == .en ? "" : "-\(L.lang.rawValue)"
+    if arg("--provider-mock") != nil {
+        model.setDemo(.straining)
+        let renderer = ImageRenderer(content: PopoverView(model: model, fixedT: 0.9, now: now)
+            .background(Color(nsColor: .windowBackgroundColor)))
+        renderer.scale = 2
+        if let image = renderer.nsImage { png(image, "popover-providers-fixture.png") }
+        return
+    }
     if args.contains("--render-accounts") {
         // Invented profiles, logins and numbers only: never render a requester's local account data. The two
         // profiles share one weekly reset and still keep their own numbers.

@@ -103,7 +103,33 @@ struct PopoverView: View {
         }
     }
 
-    private var full: some View {
+    @ViewBuilder private var full: some View {
+        if let path = arg("--provider-mock"),
+           let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
+           let fixture = try? JSONDecoder().decode(MockProviders.self, from: data) {
+            VStack(alignment: .leading, spacing: 10) {
+                scene(model.snap)
+                HStack {
+                    Text("Grandpa is straining").font(.system(.headline, design: .rounded))
+                    Spacer()
+                    Text("12% left").font(.subheadline.monospacedDigit().weight(.semibold)).foregroundColor(.secondary)
+                }
+                ProviderMockRows(providers: fixture.providers)
+                HStack {
+                    Image(systemName: "gearshape").foregroundColor(.secondary)
+                    Text("Window").foregroundColor(.accentColor)
+                    Spacer()
+                    Text("Demo data").font(.caption).foregroundColor(.secondary)
+                    Text("Refresh").foregroundColor(.accentColor)
+                    Text("Quit").foregroundColor(.accentColor)
+                }.font(.callout).padding(.top, 4)
+            }.padding(14).frame(width: 320)
+        } else {
+            normalFull
+        }
+    }
+
+    private var normalFull: some View {
         let s = model.snap
         return VStack(alignment: .leading, spacing: 10) {
             scene(s)
