@@ -2,7 +2,11 @@ import Foundation
 
 struct QuotaReport: Decodable {
     struct Window: Decodable, Identifiable {
-        struct Pace: Decodable { let status: String }
+        struct Pace: Decodable {
+            let status: String
+            /// Points of allowance versus the reset clock. Positive lasts; negative runs out early.
+            let reservePercentPoints: Double?
+        }
         let id: String
         let label: String
         let kind: String
@@ -71,6 +75,85 @@ struct QuotaReport: Decodable {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let d = f.date(from: text) { return d }
         f.formatOptions = [.withInternetDateTime]; return f.date(from: text)
+    }
+
+    /// One popover row. Windows sort by urgency; a provider with no current window stays last.
+    func glanceRows(at now: Date) -> [GlanceRow] {
+        var rows: [GlanceRow] = []
+        for provider in visible {
+            let windows = provider.currentWindows(at: now)
+            if windows.isEmpty {
+                rows.append(GlanceRow(id: provider.id + ":unavailable", provider: provider.provider, label: "",
+                                       percent: nil, reset: nil, glance: .unknown, unavailable: provider.hint))
+                continue
+            }
+            for window in windows {
+                rows.append(GlanceRow(id: provider.id + ":" + window.id, provider: provider.provider, label: window.label,
+                                       percent: window.percentRemaining, reset: window.reset,
+                                       glance: GlanceRule.state(percent: window.percentRemaining, pace: window.pace?.status,
+                                                                 reserve: window.pace?.reservePercentPoints),
+                                       unavailable: nil))
+            }
+        }
+        return rows.sorted { a, b in
+            let ar = a.unavailable == nil ? a.glance.urgency : 4
+            let br = b.unavailable == nil ? b.glance.urgency : 4
+            if ar != br { return ar < br }
+            let ap = a.percent ?? 101, bp = b.percent ?? 101
+            if ap != bp { return ap < bp }
+            return a.id < b.id
+        }
+    }
+}
+
+/// How urgent one quota window looks. `short` sorts first.
+enum Glance: String, Equatable {
+    case unknown, lasts, tight, short
+    var urgency: Int {
+        switch self {
+        case .short: return 0
+        case .tight: return 1
+        case .unknown: return 2
+        case .lasts: return 3
+        }
+    }
+    var symbolName: String {
+        switch self {
+        case .lasts: return "checkmark.circle.fill"
+        case .tight: return "exclamationmark.triangle.fill"
+        case .short: return "exclamationmark.octagon.fill"
+        case .unknown: return "questionmark.circle"
+        }
+    }
+}
+
+struct GlanceRow: Identifiable, Equatable {
+    let id: String
+    let provider: String
+    let label: String
+    let percent: Double?
+    let reset: Date?
+    let glance: Glance
+    /// Set when the provider has no current window. The text is quota-axi's own hint.
+    let unavailable: String?
+}
+
+/// Popover color for one window, from the percent and pace quota-axi already sends.
+/// Order: no usable percent, then the 10% floor, then pace.
+enum GlanceRule {
+    static let floor = 10.0
+    /// An `ahead` window with reserve above this is tight (runs out near the reset). At or below it, short.
+    static let nearReserve = -15.0
+    static func state(percent: Double?, pace: String?, reserve: Double?) -> Glance {
+        guard let percent, percent.isFinite, (0...100).contains(percent) else { return .unknown }
+        if percent <= floor { return .short }
+        switch pace {
+        case "behind", "on_pace": return .lasts
+        case "ahead":
+            if let reserve, reserve.isFinite, reserve > nearReserve { return .tight }
+            return .short
+        default: return .unknown
+        }
     }
 }
 

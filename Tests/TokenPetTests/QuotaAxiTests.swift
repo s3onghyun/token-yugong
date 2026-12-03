@@ -38,4 +38,29 @@ import Testing
         #expect(QuotaReport.displayedPercent(0.1) == 1)
         #expect(QuotaReport.displayedPercent(99.9) == 99)
     }
+    @Test func glanceStateFollowsTheFloorThenPace() {
+        #expect(GlanceRule.state(percent: 72, pace: "on_pace", reserve: nil) == .lasts)
+        #expect(GlanceRule.state(percent: 64, pace: "behind", reserve: 12) == .lasts)
+        #expect(GlanceRule.state(percent: 11, pace: "on_pace", reserve: nil) == .lasts)
+        #expect(GlanceRule.state(percent: 10, pace: "behind", reserve: 40) == .short)
+        #expect(GlanceRule.state(percent: 0, pace: "on_pace", reserve: nil) == .short)
+        #expect(GlanceRule.state(percent: 38, pace: "ahead", reserve: -8.2) == .tight)
+        #expect(GlanceRule.state(percent: 38, pace: "ahead", reserve: -14.9) == .tight)
+        #expect(GlanceRule.state(percent: 38, pace: "ahead", reserve: -15) == .short)
+        #expect(GlanceRule.state(percent: 38, pace: "ahead", reserve: nil) == .short)
+        #expect(GlanceRule.state(percent: 8, pace: "ahead", reserve: -8) == .short)
+        #expect(GlanceRule.state(percent: nil, pace: "on_pace", reserve: nil) == .unknown)
+        #expect(GlanceRule.state(percent: 50, pace: nil, reserve: nil) == .unknown)
+        #expect(GlanceRule.state(percent: 50, pace: "unknown", reserve: nil) == .unknown)
+        #expect(GlanceRule.state(percent: 120, pace: "on_pace", reserve: nil) == .unknown)
+        #expect(GlanceRule.state(percent: .nan, pace: "on_pace", reserve: nil) == .unknown)
+    }
+    @Test func glanceRowsPutTheUrgentWindowFirst() throws {
+        let now = QuotaReport.date("2026-12-02T12:00:00Z")!
+        let rows = try fixture().glanceRows(at: now)
+        #expect(rows.map(\.provider) == ["codex", "codex", "claude", "claude", "claude", "grok"])
+        #expect(rows.map(\.label) == ["session", "week", "credits", "week", "session", ""])
+        #expect(rows.map(\.glance) == [.short, .tight, .unknown, .lasts, .lasts, .unknown])
+        #expect(rows.last?.unavailable == "Sign in to Grok to see usage")
+    }
 }

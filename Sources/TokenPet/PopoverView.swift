@@ -62,6 +62,7 @@ struct PopoverView: View {
     @State private var brewCommandCopied = false
     @State private var clearBrewCopyFeedback: DispatchWorkItem?
     @State private var editingNickname: String?
+    @Environment(\.colorScheme) private var colorScheme
 
     /// The Yugong window's ⋯ › Compact: only the scene and its headline. Remembered.
     @AppStorage("sceneWindow.compact", store: Prefs.store) var compactWindow = false
@@ -112,7 +113,8 @@ struct PopoverView: View {
         let fixture = arg("--provider-mock").flatMap { try? Data(contentsOf: URL(fileURLWithPath: $0)) }.flatMap { try? QuotaReport.parse($0) }
         let report = fixture ?? model.quota
         let now = fixture == nil ? Date() : (report.flatMap { QuotaReport.date($0.generatedAt) } ?? Date())
-        let tightest = report?.tightest(at: now)
+        let rows = report?.glanceRows(at: now) ?? []
+        let lead = rows.first { $0.unavailable == nil && $0.percent != nil }
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 Image(nsImage: TokenPetAssets.appIcon(size: 40)).interpolation(.none).frame(width: 40, height: 40)
@@ -121,21 +123,22 @@ struct PopoverView: View {
                     Text(L.t("Your limits at a glance", "한눈에 보는 사용 한도", "リミットをひと目で", "一目了然的额度"))
                         .font(.system(size: 11)).foregroundColor(.secondary)
                 }
-                Spacer()
-                if let (provider, window) = tightest, let percent = window.percentRemaining {
-                    ZStack {
-                        Circle().stroke(Color.primary.opacity(0.10), lineWidth: 4)
-                        Circle().trim(from: 0, to: percent / 100).stroke(percent < 20 ? Color.orange : Color.green, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90))
-                        Text("\(QuotaReport.displayedPercent(percent))%").font(.system(size: 10, weight: .bold, design: .rounded)).monospacedDigit()
-                    }.frame(width: 38, height: 38)
-                    VStack(alignment: .trailing, spacing: 3) {
-                        Text(L.t("Lowest left", "가장 적게 남음", "残り最小", "最低剩余")) .font(.system(size: 11, weight: .bold)).foregroundColor(.secondary)
-                        Text("\(provider.provider.capitalized) · \(window.label)").font(.system(size: 10)).foregroundColor(.secondary).lineLimit(1)
-                    }
+                Spacer(minLength: 0)
+            }.padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 10)
+            if let lead {
+                let ink = glanceInk(lead.glance, dark: colorScheme == .dark)
+                HStack(spacing: 6) {
+                    Image(systemName: lead.glance.symbolName).font(.system(size: 12, weight: .semibold)).foregroundStyle(ink)
+                    Text(glanceWord(lead.glance)).font(.system(size: 11, weight: .bold)).foregroundStyle(ink)
+                    Text(glanceSentence(lead, now: now)).font(.system(size: 12, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
                 }
-            }.padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 14)
+                .padding(.horizontal, 16).padding(.bottom, 10)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(glanceVoice(lead, now: now))
+            }
             if let report, !report.visible.isEmpty {
-                ProviderRows(providers: report.visible, now: now).padding(.horizontal, 4)
+                ProviderRows(rows: rows, now: now).padding(.horizontal, 4)
             } else {
                 Text(model.quotaError ?? L.t("No providers found. Set one up with quota-axi.", "제공자가 없어요. quota-axi에서 설정해 주세요.", "プロバイダがありません。quota-axi で設定してください。", "没有服务商。请在 quota-axi 中设置。"))
                     .font(.caption).foregroundColor(.secondary).padding(16)

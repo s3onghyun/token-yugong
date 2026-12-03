@@ -8,9 +8,11 @@ brew install --cask s3onghyun/tap/token-yugong
 
 [Download for macOS](https://github.com/s3onghyun/token-yugong/releases/latest) · macOS 13+ · Apple silicon & Intel · signed and notarized releases
 
-![Token Yugong's provider popover, shown with invented example data](docs/provider-popover.png)
+![Token Yugong's provider popover in a light appearance, shown with invented example data](docs/provider-popover.png)
 
-The image uses invented example data.
+![Token Yugong's provider popover in a dark appearance, shown with invented example data](docs/provider-popover-dark.png)
+
+The images use invented example data.
 
 ## Set up provider readings
 
@@ -27,9 +29,16 @@ Homebrew may ask you to trust the tap first: `brew trust s3onghyun/tap`. The cas
 
 ## Reading the popover
 
-Each configured provider gets a row with its plan, session and weekly percentages **remaining**, relative reset times, and a pace dot. Green means on track or behind the reset clock; orange means usage is ahead of the clock; gray means pace is unknown or unavailable. A dash means a window was not reported. Other reported windows appear beneath the row. Providers quota-axi identifies as not set up are omitted; authentication errors and other unavailable states show a hint instead of a guessed number.
+Each quota window is one row: a word, a short label, a thin bar, the percentage **remaining**, and the reset time. The most urgent row is first. The line under the title names that same window, for example `Codex · session · 12% · 14:15 reset`. A provider quota-axi marks as not set up is omitted. A provider with no current window (signed out, or nothing left to show) is a grey row with its hint, after the windows. The word is the same fact as the color, so the row is readable without color. Select **Show Yugong** to expand the scene. The menu-bar number still follows the lowest remaining percentage, and Yugong's scene follows that same window.
 
-The header highlights the lowest reported percentage across providers. Yugong's menu-bar state follows that same tightest window. Select **Show Yugong** to expand the scene. The menu-bar number is a percentage used by default, and can be changed in Settings.
+The color is decided in this order, from the percent and pace already in the quota-axi JSON. Nothing else is consulted.
+
+| Word | Color | Rule |
+| --- | --- | --- |
+| Lasts | Green | Pace is `on_pace` or `behind`, and more than 10% remains. The window should last until it resets. |
+| Tight | Amber | Pace is `ahead` and `reservePercentPoints` is greater than −15. Usage is ahead of the clock and projected to run out near the reset. |
+| Short | Red | 10% or less remains, or pace is `ahead` and the reserve is −15 or lower. An `ahead` pace with no reserve is Short too. Projected to run out before the reset, or already at the floor. |
+| Unknown | Grey | No usable remaining percent, or a percent whose pace is missing or `unknown`. |
 
 Yugong refreshes on its existing cadence and runs `quota-axi --json --max-age 5m`, allowing quota-axi to reuse a recent reading. The app does not read provider credentials. quota-axi handles provider authentication and may contact provider services or delegate expired-session renewal to the relevant CLI; its documentation describes these behaviors. Stale, untrusted, expired and share-of windows are not used as the tightest quota. Local Claude, Codex and Gemini token event logs are still scanned to animate Yugong and count the mountain's progress; they are not quota sources.
 
