@@ -29,6 +29,13 @@
           "pace": {
             "status": "behind"
           }
+        },
+        {
+          "id": "c",
+          "label": "credits",
+          "kind": "credits",
+          "percentRemaining": 80,
+          "resetsAt": "2026-12-20T00:00:00Z"
         }
       ]
     },
@@ -57,7 +64,8 @@
           "percentRemaining": 38,
           "resetsAt": "2026-12-06T10:00:00Z",
           "pace": {
-            "status": "ahead"
+            "status": "ahead",
+            "reservePercentPoints": -8.2
           }
         }
       ]

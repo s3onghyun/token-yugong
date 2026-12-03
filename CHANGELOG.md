@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The provider popover lists one row per quota window, most urgent first, with a bar, the remaining percent, the reset time, and a word for the color (Lasts, Tight, Short, or Unknown).
+
 ## 0.4.0 (2026-12-02)
 
 ### Changed
